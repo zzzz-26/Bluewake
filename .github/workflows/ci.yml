@@ -26,5 +26,4 @@ jobs:
         with:
           files: |
             Bluewake-${{ env.VERSION }}-universal.zip
-            Bluewake-${{ env.VERSION }}-source.zip
             Bluewake-${{ env.VERSION }}-SHA256SUMS.txt
