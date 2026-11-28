@@ -11,6 +11,9 @@ jobs:
   build:
     runs-on: macos-26
     steps:
+      - name: Get the release version from the tag
+        shell: bash
+        run: echo "VERSION=${GITHUB_REF#refs/tags/}" >> $GITHUB_ENV
       - uses: actions/checkout@v4
       - name: Build universal app and source archives
         run: ./scripts/package.sh
@@ -18,8 +21,10 @@ jobs:
         run: |
           python3 tests/test_cli.py
           ./scripts/test-routing.sh
-      - name: Upload development candidate (not notarized)
-        uses: actions/upload-artifact@v4
+      - name: Release
+        uses: softprops/action-gh-release@v1
         with:
-          name: Bluewake-development-candidate
-          path: dist/
+          files: |
+            Bluewake-${{ env.VERSION }}-universal.zip
+            Bluewake-${{ env.VERSION }}-source.zip
+            Bluewake-${{ env.VERSION }}-SHA256SUMS.txt
