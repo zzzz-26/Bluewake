@@ -16,7 +16,6 @@ The recovery approach was confirmed working with a **SteelSeries Arctis Nova Pro
 - **Recover Audio Now** for immediate manual recovery.
 - Music pause/stop detection, plus a configurable 2, 5, 10, or 30-second fallback—or **Off**.
 - Optional media-control forwarding to the last detected audio player.
-- A GitHub link in About Bluewake: [zzzz-26/Bluewake](https://github.com/zzzz-26/Bluewake).
 - Optional **Launch at Login**, off by default.
 - Remembers your recovery and interval preferences.
 - Silent output, no microphone access, no telemetry, and no network requests.
