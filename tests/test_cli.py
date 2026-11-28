@@ -18,7 +18,7 @@ class CommandLineTests(unittest.TestCase):
 
     def test_invalid_options_do_not_start_audio(self):
         for args in [
-            ['--unknown'], ['--recover', '--helper'], ['--interval', '5'],
+            ['--unknown'], ['--forward-controls'], ['--recover', '--interval', '-1'], ['--recover', '--helper'], ['--interval', '5'],
             ['--duration', '2'], ['--helper', '--duration', '0'],
             ['--helper', '--duration', 'nan'], ['--recover', '--interval', '1'],
             ['--recover', '--interval', '61'], ['--recover', '--interval'],
@@ -37,6 +37,7 @@ class CommandLineTests(unittest.TestCase):
             child = plistlib.load(stream)
         self.assertEqual(main['CFBundleShortVersionString'], (ROOT / 'VERSION').read_text().strip())
         self.assertTrue(main['LSUIElement'])
+        self.assertIn('NSAppleEventsUsageDescription', main)
         self.assertNotEqual(main['CFBundleIdentifier'], child['CFBundleIdentifier'])
         self.assertTrue((helper / 'Contents/MacOS' / child['CFBundleExecutable']).is_file())
         self.assertTrue((APP / 'Contents/Resources/Bluewake.icns').is_file())

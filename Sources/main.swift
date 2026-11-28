@@ -10,10 +10,11 @@ Command-line diagnostics:
   Bluewake --helper [--duration SECONDS]
   Bluewake --help
 
-Intervals: 2–60 seconds. No microphone, network, or third-party packages.
+Intervals: 0 (fallback off), or 2–60 seconds. No microphone, network, or third-party packages.
 """
 
 struct Options {
+    var forwardControls = false
     var helper = false
     var recover = false
     var interval = 5.0
@@ -34,13 +35,14 @@ while !arguments.isEmpty {
     switch flag {
     case "--help", "-h": print(usage); exit(0)
     case "--helper": options.helper = true
+    case "--forward-controls": options.forwardControls = true
     case "--recover": options.recover = true
     case "--interval", "--duration", "--parent-pid":
         guard !arguments.isEmpty, let value = Double(arguments.removeFirst()), value.isFinite else {
             fail("Expected a finite number for \(flag)")
         }
         if flag == "--interval" {
-            guard (2 ... 60).contains(value) else { fail("Interval must be 2–60 seconds") }
+            guard value == 0 || (2 ... 60).contains(value) else { fail("Interval must be 0 (off) or 2–60 seconds") }
             options.interval = value
             suppliedInterval = true
         } else if flag == "--duration" {
@@ -55,6 +57,7 @@ while !arguments.isEmpty {
     default: fail("Unknown option: \(flag)")
     }
 }
+if options.forwardControls && !options.helper { fail("--forward-controls is an internal helper option") }
 if options.helper && options.recover { fail("Choose one diagnostic mode") }
 if suppliedInterval && !options.recover { fail("--interval requires --recover") }
 if options.parentPID != nil && !options.helper { fail("--parent-pid is for the helper only") }
@@ -76,7 +79,7 @@ func installSignalHandlers(_ shutdown: @escaping () -> Void) {
 }
 
 if options.helper || options.recover {
-    let engine = AudioEngine(toneDB: nil, publishMediaState: true)
+    let engine = AudioEngine(toneDB: nil, publishMediaState: true, forwardControls: options.forwardControls)
     let recovery = RecoveryController(executable: helperURL(), refreshInterval: options.interval)
     let shutdown = { if options.helper { engine.stop() } else { recovery.stop() } }
     installSignalHandlers(shutdown)

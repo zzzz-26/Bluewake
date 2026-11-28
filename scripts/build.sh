@@ -38,6 +38,6 @@ identity="${BLUEWAKE_SIGN_IDENTITY:--}"
 sign_options=(--force --sign "$identity")
 if [[ "$identity" != '-' ]]; then sign_options+=(--options runtime --timestamp); fi
 codesign "${sign_options[@]}" "$helper"
-codesign "${sign_options[@]}" "$app"
+codesign "${sign_options[@]}" --entitlements Resources/Bluewake.entitlements "$app"
 codesign --verify --deep --strict "$app"
 echo "Built Bluewake $version ($mode): $app"

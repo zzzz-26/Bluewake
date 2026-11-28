@@ -11,13 +11,15 @@ final class AudioEngine {
     private var lastError: String?
     private let amplitude: Float
     private let publishMediaState: Bool
+    private let forwardControls: Bool
     private var mediaTimer: Timer?
     private var commandTargets: [(MPRemoteCommand, Any)] = []
     private let startedAt = Date()
 
-    init(toneDB: Double?, publishMediaState: Bool) {
+    init(toneDB: Double?, publishMediaState: Bool, forwardControls: Bool = false) {
         amplitude = toneDB.map { Float(pow(10, $0 / 20)) } ?? 0
         self.publishMediaState = publishMediaState
+        self.forwardControls = forwardControls
     }
 
     func start() {
@@ -27,11 +29,28 @@ final class AudioEngine {
         rebuild()
         if publishMediaState {
             let commands = MPRemoteCommandCenter.shared()
-            // If the system routes Pause to this utility, honor it by exiting.
-            for command in [commands.pauseCommand, commands.togglePlayPauseCommand, commands.stopCommand] {
+            let routes: [(MPRemoteCommand, MediaAction)] = forwardControls ? [
+                (commands.playCommand, .play), (commands.pauseCommand, .pause),
+                (commands.togglePlayPauseCommand, .toggle), (commands.stopCommand, .stop),
+                (commands.nextTrackCommand, .next), (commands.previousTrackCommand, .previous),
+                (commands.skipForwardCommand, .skipForward), (commands.skipBackwardCommand, .skipBackward)
+            ] : [(commands.pauseCommand, .pause), (commands.togglePlayPauseCommand, .toggle), (commands.stopCommand, .stop)]
+            commands.skipForwardCommand.preferredIntervals = [15]
+            commands.skipBackwardCommand.preferredIntervals = [15]
+            for (command, action) in routes {
                 command.isEnabled = true
-                let target = command.addTarget { [weak self] _ in
-                    DispatchQueue.main.async { self?.stop(); exit(0) }
+                let target = command.addTarget { [weak self] event in
+                    guard let self else { return .commandFailed }
+                    if self.forwardControls {
+                        let request = MediaRequest(action: action, seconds: (event as? MPSkipIntervalCommandEvent)?.interval ?? 15)
+                        // Anonymous stdout pipe is read only by our supervising app.
+                        if let data = try? JSONEncoder().encode(request), let json = String(data: data, encoding: .utf8) {
+                            print("BLUEWAKE_CONTROL:" + json)
+                            fflush(stdout)
+                        }
+                    } else {
+                        DispatchQueue.main.async { self.stop(); exit(0) }
+                    }
                     return .success
                 }
                 commandTargets.append((command, target))

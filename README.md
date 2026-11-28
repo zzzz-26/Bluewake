@@ -14,7 +14,9 @@ The recovery approach was confirmed working with a **SteelSeries Arctis Nova Pro
 
 - Menu-bar switch to enable or disable audio recovery.
 - **Recover Audio Now** for immediate manual recovery.
-- Music pause/stop detection, plus a configurable 2, 5, 10, or 30-second fallback.
+- Music pause/stop detection, plus a configurable 2, 5, 10, or 30-second fallback—or **Off**.
+- Optional media-control forwarding to the last detected audio player.
+- A GitHub link in About Bluewake: [zzzz-26/Bluewake](https://github.com/zzzz-26/Bluewake).
 - Optional **Launch at Login**, off by default.
 - Remembers your recovery and interval preferences.
 - Silent output, no microphone access, no telemetry, and no network requests.
@@ -60,7 +62,8 @@ Unzip `Bluewake-0.1.0-universal.zip`, move **Bluewake.app** to Applications, and
 | --- | --- |
 | Enable Audio Recovery | Starts or stops the audio helper; the menu-bar app stays open. |
 | Recover Audio Now | Restarts the helper immediately. |
-| Fallback Interval | Sets how often to refresh when no Music pause notification arrives; default is 5 seconds. |
+| Fallback Interval | Sets periodic refresh frequency; default is 5 seconds. **Off** disables the periodic timer while preserving Music-triggered recovery, Recover Audio Now, and helper-failure recovery. |
+| Forward Media Controls (Experimental) | Attempts to forward play/pause, stop, track, and skip commands received by the audio helper to the last detected player. Off by default. |
 | Launch at Login | Registers or removes Bluewake as a macOS login item. macOS may require approval in System Settings. |
 | Copy Diagnostics | Copies version, OS, recovery settings, and helper status to the clipboard for a bug report. |
 | Quit Bluewake | Stops recovery, cleans up the helper, and exits. |
@@ -69,13 +72,29 @@ Disabling recovery is remembered across launches. Quitting does not change your 
 
 ## What to expect
 
-**This is recovery, not guaranteed uninterrupted playback.** Music's pause notification normally triggers a refresh after 0.4 seconds. Other players, including QuickTime and previews, rely on the fallback interval. Startup and scheduling add some latency. A brief gap can remain, and shorter intervals cause more frequent helper restarts.
+**This is recovery, not guaranteed uninterrupted playback.** Music's pause notification normally triggers a refresh after 0.4 seconds. Other players, including QuickTime and previews, rely on the fallback interval. With fallback **Off**, those pauses may require **Recover Audio Now**; Music pause notifications and recovery from a failed helper remain active. Startup and scheduling add some latency. A brief gap can remain, and shorter intervals cause more frequent helper restarts.
 
-Bluewake publishes Now Playing information. It may replace the displayed media title or receive keyboard/headset media commands intended for another player. If Pause reaches the helper, it exits and recovery starts a new one. Use an application's on-screen controls if media keys behave differently while Bluewake is enabled.
+Bluewake publishes Now Playing information. It may replace the displayed media title or receive keyboard/headset media commands intended for another player. With forwarding off, if Pause reaches the helper, it exits and recovery starts a new one. With forwarding on, received commands are passed to the menu-bar app for a best-effort attempt at the selected player. Use an application's on-screen controls if media keys behave differently while Bluewake is enabled.
 
 The helper follows the **default audio output**, including built-in speakers if you disconnect Bluetooth. Bluewake does not force a device, change system volume, reconnect Bluetooth, block sleep, or resume your paused music. Continuous audio may use extra headset battery. If recurring refreshes make your setup worse, disable recovery.
 
-Music's notification name is undocumented and may change. The timer fallback continues to work without it. A working engine or a “playing” display does not prove that your headset is audible.
+Music's notification name is undocumented and may change. When enabled, the timer fallback continues to work without it. A working engine or a “playing” display does not prove that your headset is audible.
+
+## Media-control forwarding
+
+Turn on **Forward Media Controls (Experimental)** in the menu. The **Player** line shows the current target; the status below it reports the last attempt or permission problem. The setting is remembered.
+
+On macOS 14.2+, Bluewake polls Core Audio's active output-process metadata every half second, excludes itself, and remembers the last newly active app. An active stream is not proof of audible sound. Embedded helpers are mapped to their enclosing app where possible; some shared browser/WebKit processes cannot be identified. When multiple apps start between samples, the foreground player wins, then process ID breaks ties. The target stays selected when it pauses, so Play can resume it instead of changing an already-playing background app. Quitting the target does not cause Bluewake to launch it again or choose an unrelated app.
+
+On older macOS, detection is limited to Music and Spotify playback notifications. Those notifications are undocumented. Detection begins when forwarding is enabled; on older systems, start playback once to identify the player. No audio is recorded or analyzed.
+
+- **Music / Spotify:** AppleScript sends play, pause/toggle, next/previous, and skip commands. Spotify Stop is implemented as Pause.
+- **QuickTime:** AppleScript supports play, pause/toggle, stop, and timed skips on the front document. Next/previous track is unsupported because QuickTime has no track queue.
+- **Other detected apps:** Bluewake attempts targeted play/pause-toggle and next/previous media-key events. The app may ignore these events. Absolute Play/Pause/Stop and timed skip are not converted into ambiguous toggles. Browser tab selection and browser-specific playback control are not implemented.
+
+macOS may ask for **Automation** permission to control Music, Spotify, or QuickTime on the first command. Other apps require **Accessibility** permission; the menu links to the relevant System Settings page. Permissions are only relevant to this opt-in feature; normal audio recovery does not need them. A pending AppleScript command/permission prompt prevents additional script commands from queueing. A command already sent may finish after forwarding is disabled.
+
+The helper sends commands over its private parent pipe. Bluewake never globally reposts media keys, which could route them back to itself. There is no general public API here guaranteeing control of every Now Playing application, so this option is deliberately best-effort. Confirm target selection and behavior with your actual apps.
 
 ## How it works
 
@@ -95,7 +114,7 @@ The helper is a nested app with its own identity. It is terminated and reaped wh
 
 ## Privacy
 
-No accounts, analytics, recording, or network services. Music notifications are inspected only for playback state; song metadata is neither retained nor logged. Preferences use macOS UserDefaults. Diagnostic text is copied only when you choose **Copy Diagnostics**. Terminal diagnostic runs print process and recovery events locally. Launch at Login is opt-in.
+No accounts, analytics, recording, or network services. Music notifications are inspected only for playback state; song metadata is neither retained nor logged. Preferences use macOS UserDefaults. Opt-in media forwarding reads active output-process identifiers (not audio samples) and remembers its target only in memory. Diagnostics include the target app name and forwarding result. Diagnostic text is copied only when you choose **Copy Diagnostics**. Terminal diagnostic runs print process and recovery events locally. Launch at Login is opt-in.
 
 ## Testing and development
 
@@ -104,6 +123,7 @@ Requires Python 3 for the tests and source archive tooling:
 ```sh
 ./scripts/build.sh
 python3 tests/test_cli.py
+./scripts/test-routing.sh  # fake helper; no real audio or media commands
 # Close Bluewake first. This test opens real silent audio streams:
 python3 tests/test_recovery.py
 ```

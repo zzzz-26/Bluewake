@@ -15,13 +15,15 @@ Build with `./scripts/build.sh`. There are no third-party packages. macOS 13+ an
 
 ## Checks before a pull request
 
-Run `python3 tests/test_cli.py`. On a Mac with an audio output, close the app and run `python3 tests/test_recovery.py`. For a release build, run `./scripts/build.sh --universal` and verify signatures with `codesign --verify --deep --strict build/Bluewake.app`.
+Run `python3 tests/test_cli.py` and `./scripts/test-routing.sh` (fake helper, no audio or real player control). On a Mac with an audio output, close the app and run `python3 tests/test_recovery.py`. For a release build, run `./scripts/build.sh --universal` and verify signatures with `codesign --verify --deep --strict build/Bluewake.app`.
 
 Manually verify:
 
 - Menu appears without a Dock icon or main window.
 - Disable stops the helper; enable starts one helper; repeated toggling does not leak children.
 - Recover Now replaces the helper and the fallback interval changes as selected.
+- Fallback Off performs no periodic refresh, but Music/manual recovery works.
+- Forwarding targets the last detected player, handles Automation/Accessibility denial, and never globally reposts a key. Verify Music, Spotify, QuickTime, and a browser separately; inspect the displayed target.
 - Quit leaves neither the menu-bar process nor helper running.
 - Recovery preference persists across relaunch.
 - Launch at Login registers/unregisters on a permanently installed, appropriately signed app; test the next login too.
@@ -32,6 +34,6 @@ Do not describe a compiler/test pass as proof of headset compatibility. Report t
 
 ## Scope
 
-No telemetry, private Bluetooth commands, privileged daemon, or automatic control of Music playback. Preserve the documented behavior of stopping recovery and child cleanup. Music's distributed notification is undocumented; always retain a working fallback and clearly label device-specific findings.
+No telemetry, private Bluetooth commands, or privileged daemon. Only forward user media commands when the optional forwarding feature is enabled; never automatically resume Music as part of audio recovery. Preserve the documented behavior of stopping recovery and child cleanup. Music's distributed notification is undocumented; always retain a working fallback and clearly label device-specific findings.
 
 Submit changes under the project's MIT license. Do not include build artifacts, local logs, signing credentials, or unrelated workspace files.
