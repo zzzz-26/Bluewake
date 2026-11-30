@@ -1,29 +1,73 @@
-name: macOS build
+name: macOS build and release
+
 on:
   push:
-    tags:
-      - "[0-9]+.[0-9]+.[0-9]+"
+    branches: ['**']
+    tags: ['[0-9]*', 'v[0-9]*']
+  release:
+    types: [published]
   pull_request:
   workflow_dispatch:
+
 permissions:
   contents: read
+
+# A tag push and a UI-published release can refer to the same version.
+# Serialize those runs so they cannot race while replacing release assets.
+concurrency:
+  group: bluewake-${{ github.event.release.tag_name || github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: macos-26
+    outputs:
+      release_tag: ${{ steps.version.outputs.release_tag }}
+      version: ${{ steps.version.outputs.version }}
     steps:
-      - name: Get the release version from the tag
-        shell: bash
-        run: echo "VERSION=${GITHUB_REF#refs/tags/}" >> $GITHUB_ENV
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || github.ref }}
+          persist-credentials: false
+      - name: Select version from release tag
+        id: version
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || (github.ref_type == 'tag' && github.ref_name) || '' }}
+        run: python3 scripts/prepare_ci_version.py
+      - name: Test release version handling
+        run: python3 tests/test_ci_version.py
       - name: Build universal app and source archives
         run: ./scripts/package.sh
       - name: Validate CLI and bundle
         run: |
           python3 tests/test_cli.py
           ./scripts/test-routing.sh
-      - name: Release
-        uses: softprops/action-gh-release@v1
+          lipo -verify_arch arm64 x86_64 build/Bluewake.app/Contents/MacOS/Bluewake
+      - name: Save build artifacts
+        uses: actions/upload-artifact@v4
         with:
+          name: Bluewake-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: needs.build.outputs.release_tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Bluewake-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist
+      - name: Attach archives to the matching release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ needs.build.outputs.release_tag }}
+          fail_on_unmatched_files: true
+          overwrite_files: true
           files: |
-            Bluewake-${{ env.VERSION }}-universal.zip
-            Bluewake-${{ env.VERSION }}-SHA256SUMS.txt
+            dist/Bluewake-${{ needs.build.outputs.version }}-universal.zip
+            dist/Bluewake-${{ needs.build.outputs.version }}-source.zip
+            dist/Bluewake-${{ needs.build.outputs.version }}-SHA256SUMS.txt

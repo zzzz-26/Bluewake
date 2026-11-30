@@ -1,6 +1,6 @@
 # Release guide
 
-The project is prepared for publication as an independent repository. No hosted repository, release, Apple Developer identity, or notarization account is assumed.
+Repository: https://github.com/zzzz-26/Bluewake. CI can build and attach release assets automatically; no Apple Developer identity or notarization account is configured by this workflow.
 
 ## Local candidate
 
@@ -41,8 +41,27 @@ spctl --assess --type execute --verbose build/Bluewake.app
 
 Test the downloaded/notarized artifact on a clean Mac and verify Launch at Login after placing it in Applications. Intel is cross-compiled locally; do not mark Intel runtime support tested without an Intel run. The app targets macOS 13, but minimum-version runtime testing also remains necessary.
 
-## Publishing
+## Automatic GitHub releases
 
-Create the repository from this folder, enable issues and private vulnerability reporting if desired, and push reviewed source. Do not publish the parent playground or the legacy prototype. Tag the reviewed commit `vVERSION`, attach the verified artifacts and checksums, and use the changelog as the release description. Mark the initial version as a prerelease until the validation matrix is satisfactory.
+Commit and push the workflow changes before creating the next tag. The tagged commit must include this workflow.
 
-CI builds and uploads development artifacts only. It does not have signing secrets or publish releases. Do not describe a CI archive as notarized.
+Supported tags are numeric two- or three-component versions, optionally prefixed with `v`: `1.1`, `v1.1`, `1.1.0`, or `v1.1.0`. Suffixes such as `-beta` are rejected because the same version is used in the macOS bundle; use GitHub's prerelease checkbox with a numeric tag instead.
+
+Either:
+
+- Push a new version tag, for example `git tag v1.1.0` followed by `git push origin v1.1.0`. CI creates or updates the matching release after validation succeeds.
+- Publish a release through GitHub's Releases UI. The `release: published` event builds its exact tag and adds the assets to that release, including releases marked as prereleases. Draft releases do not start this build until published.
+
+For tagged runs, CI writes the numeric tag version into `VERSION` in its temporary checkout. It does not commit that change. This keeps app metadata, source archive, ZIP names, and checksum names aligned even if the checked-in `VERSION` is older. The original tag name (including `v`) identifies the GitHub release.
+
+Each successful release run attaches:
+
+- `Bluewake-VERSION-universal.zip` (arm64 + x86_64)
+- `Bluewake-VERSION-source.zip`
+- `Bluewake-VERSION-SHA256SUMS.txt`
+
+Assets come from `dist/`. Missing files fail the job, and reruns replace matching assets. Runs for the same tag are serialized. GitHub's normal token recursion protection prevents a release created by the workflow token from starting another release workflow; if a user-generated tag push and release publication both trigger builds, uploads remain idempotent.
+
+Branch pushes and pull requests build and test without publishing a release. Manual runs on a branch also build only; a manual run selected on a tag can retry that tag's release. Build artifacts are available from the Actions run in all cases. The build job has read-only repository access; only the release upload job receives `contents: write`. No personal access token is required.
+
+CI binaries are ad-hoc signed, **not notarized**. See the signing section above for a notarized distribution. A full hosted release run must be verified after pushing these changes; local tests do not exercise GitHub's release-upload API.
