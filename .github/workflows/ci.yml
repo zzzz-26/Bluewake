@@ -69,5 +69,3 @@ jobs:
           overwrite_files: true
           files: |
             dist/Bluewake-${{ needs.build.outputs.version }}-universal.zip
-            dist/Bluewake-${{ needs.build.outputs.version }}-source.zip
-            dist/Bluewake-${{ needs.build.outputs.version }}-SHA256SUMS.txt
